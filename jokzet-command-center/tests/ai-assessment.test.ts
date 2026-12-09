@@ -346,7 +346,7 @@ describe("what the AI is allowed to return", () => {
     expect((await listAiJobProblems()).map((p) => p.id)).not.toContain(s.jobId);
 
     const action = readFileSync("src/app/(app)/review/actions.ts", "utf8");
-    expect(action).toMatch(/rerunAiAssessmentAction[\s\S]*?requireRole\("ADMIN"\)/); // administrators only, checked on the server
+    expect(action).toMatch(/rerunAiAssessmentAction[\s\S]*?requirePermission\("ai\.operate"\)/); // operators only, checked on the server
   }, 240_000);
 
   it("low confidence keeps the score but sends it to a reviewer, and says so", async () => {
