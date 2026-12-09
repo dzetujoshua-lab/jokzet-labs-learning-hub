@@ -10,6 +10,8 @@ const FIELD = "h-9 w-full rounded-md border border-input bg-transparent px-3 tex
 const ROLES = [
   { value: "AUTHOR", label: "Curriculum Manager" },
   { value: "REVIEWER", label: "Assessment Reviewer" },
+  { value: "SUPPORT_ADMIN", label: "Support Admin" },
+  { value: "SYSTEM_OPERATOR", label: "System Operator" },
   { value: "ADMIN", label: "Academy Admin" },
   { value: "LEARNER", label: "No staff role (remove)" },
 ] as const;
@@ -20,6 +22,7 @@ export function AssignRoleForm({ initialRole = "AUTHOR" }: { initialRole?: strin
   const [email, setEmail] = useState("");
   const [role, setRole] = useState<string>(ROLES.some((r) => r.value === initialRole) ? initialRole : "AUTHOR");
   const [confirm, setConfirm] = useState("");
+  const [reason, setReason] = useState("");
   const [msg, setMsg] = useState<{ ok: boolean; text: string } | null>(null);
   const [pending, start] = useTransition();
   return (
@@ -28,9 +31,9 @@ export function AssignRoleForm({ initialRole = "AUTHOR" }: { initialRole?: strin
       onSubmit={(e) => {
         e.preventDefault();
         start(async () => {
-          const r = await setRoleAction({ email, role, confirmEmail: confirm });
+          const r = await setRoleAction({ email, role, confirmEmail: confirm, reason });
           setMsg({ ok: r.ok, text: r.ok ? (r.message ?? "Done.") : (r.error ?? "Could not change the role.") });
-          if (r.ok) { setEmail(""); setConfirm(""); router.refresh(); }
+          if (r.ok) { setEmail(""); setConfirm(""); setReason(""); router.refresh(); }
         });
       }}
     >
@@ -51,6 +54,10 @@ export function AssignRoleForm({ initialRole = "AUTHOR" }: { initialRole?: strin
           <Input id="staff-confirm" type="email" required value={confirm} onChange={(e) => setConfirm(e.target.value)} autoComplete="off" />
         </div>
       ) : null}
+      <div className="sm:col-span-3">
+        <label htmlFor="staff-reason" className="mono-label mb-1.5 block">Reason (required when making or removing an Academy Admin)</label>
+        <Input id="staff-reason" value={reason} maxLength={300} onChange={(e) => setReason(e.target.value)} autoComplete="off" />
+      </div>
       {msg ? <p role={msg.ok ? "status" : "alert"} className={`text-sm sm:col-span-3 ${msg.ok ? "text-primary" : "text-destructive"}`}>{msg.text}</p> : null}
     </form>
   );

@@ -45,6 +45,9 @@ async function cleanup() {
   await db.department.deleteMany({ where: { code: "enrol-empty" } });
 }
 beforeAll(async () => {
+  // These tests describe a fixed week (Monday 7 December 2026). Pin the clock so they do not depend on the real date.
+  vi.useFakeTimers({ toFake: ["Date"] });
+  vi.setSystemTime(new Date("2026-12-07T09:00:00Z"));
   await cleanup();
   seed();
   process.env.PERSONALISED_LEARNING = "on";
@@ -57,6 +60,7 @@ beforeAll(async () => {
   process.env.PERSONALISED_LEARNING = "on";
 }, 600_000);
 afterAll(async () => {
+  vi.useRealTimers();
   await cleanup();
   await db.$disconnect();
 });

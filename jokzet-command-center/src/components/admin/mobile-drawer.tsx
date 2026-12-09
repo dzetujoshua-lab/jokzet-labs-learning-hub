@@ -2,10 +2,11 @@
 
 import { useEffect, useState } from "react";
 import { Menu, X } from "lucide-react";
+import type { Role } from "@/lib/auth/permissions";
 import { AdminNav } from "./admin-nav";
 
 /** The navigation drawer for tablets and phones: opens from a button, closes on Escape, on a link or on the backdrop. */
-export function MobileDrawer() {
+export function MobileDrawer({ role }: { role: Role }) {
   const [open, setOpen] = useState(false);
   useEffect(() => {
     if (!open) return;
@@ -27,7 +28,7 @@ export function MobileDrawer() {
               <p className="font-display text-sm text-foreground">Administration Centre</p>
               <button type="button" onClick={() => setOpen(false)} aria-label="Close the menu" className="grid h-9 w-9 place-items-center rounded-lg border border-border"><X className="h-4 w-4" aria-hidden="true" /></button>
             </div>
-            <AdminNav onNavigate={() => setOpen(false)} />
+            <AdminNav role={role} onNavigate={() => setOpen(false)} />
           </div>
         </div>
       ) : null}

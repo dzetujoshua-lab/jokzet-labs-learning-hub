@@ -1,4 +1,6 @@
 import { z } from "zod";
+import { actorWith } from "@/lib/auth/access";
+import { writeAudit } from "@/lib/audit";
 import { db } from "@/lib/db";
 import { bucketKey, rateLimitHit } from "@/lib/ratelimit";
 import { parseResourceUrl } from "@/lib/resources/embed";
@@ -34,13 +36,8 @@ export type Quality = {
   generatedAt: Date;
 };
 
-async function admin(actorId: string) {
-  const a = await db.user.findUnique({ where: { id: actorId }, select: { role: true } });
-  return a?.role === "ADMIN";
-}
-
 export async function getQuality(actorId: string, input: unknown, now: Date = new Date()): Promise<Result<{ quality: Quality }>> {
-  if (!(await admin(actorId))) return { ok: false, error: "Only an Academy Admin can open the content-quality checks." };
+  if (!(await actorWith(actorId, "curriculum.view"))) return { ok: false, error: "You do not have access to the content-quality checks." };
   const parsed = filterShape.safeParse(input ?? {});
   const f = parsed.success ? parsed.data : {};
   const staleBefore = new Date(now.getTime() - STALE_DAYS * DAY);
@@ -103,7 +100,8 @@ const MAX_LINKS = 80;
  * never silently approved or removed.
  */
 export async function verifyResourceLinks(actorId: string, now: Date = new Date(), fetchImpl: Fetch = fetch): Promise<Result<{ result: LinkCheck }>> {
-  if (!(await admin(actorId))) return { ok: false, error: "Only an Academy Admin can verify links." };
+  const actor = await actorWith(actorId, "links.verify");
+  if (!actor) return { ok: false, error: "You do not have permission to verify links." };
   const hit = await rateLimitHit(bucketKey("resources:verify", actorId), { limit: 1, windowSeconds: 10 * 60 }, now);
   if (!hit.ok) return { ok: true, result: { limited: true } };
   const rows = await db.learningResource.findMany({ where: { status: "APPROVED" }, orderBy: { lastVerifiedAt: "asc" }, take: MAX_LINKS, select: { id: true, title: true, canonicalUrl: true, kind: true } });
@@ -134,5 +132,6 @@ export async function verifyResourceLinks(actorId: string, now: Date = new Date(
   };
   // Four at a time.
   for (let i = 0; i < rows.length; i += 4) await Promise.all(rows.slice(i, i + 4).map(check));
+  await writeAudit({ actor, action: "LINKS_VERIFIED", targetType: "LINK_CHECK", after: { checked: rows.length, answered: ok, failed: failed.length } });
   return { ok: true, result: { checked: rows.length, ok, failed, at: now } };
 }

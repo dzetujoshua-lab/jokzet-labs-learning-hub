@@ -94,19 +94,19 @@ describe("assigning staff roles in the Admin Centre", () => {
   });
 
   it("making an Academy Admin needs the address typed twice; nobody can change their own role", async () => {
-    expect(await setStaffRole(ids.Boss, { email: mail("second"), role: "ADMIN" })).toMatchObject({ ok: false });
-    expect(await setStaffRole(ids.Boss, { email: mail("second"), role: "ADMIN", confirmEmail: mail("other") })).toMatchObject({ ok: false });
+    expect(await setStaffRole(ids.Boss, { email: mail("second"), role: "ADMIN", reason: "test" })).toMatchObject({ ok: false });
+    expect(await setStaffRole(ids.Boss, { email: mail("second"), role: "ADMIN", confirmEmail: mail("other"), reason: "test" })).toMatchObject({ ok: false });
     expect((await db.user.findUniqueOrThrow({ where: { id: ids.Second } })).role).toBe("LEARNER");
-    expect(await setStaffRole(ids.Boss, { email: mail("second"), role: "ADMIN", confirmEmail: mail("second") })).toMatchObject({ ok: true });
-    expect(await setStaffRole(ids.Second, { email: mail("second"), role: "LEARNER" })).toMatchObject({ ok: false }); // self
-    expect(await setStaffRole(ids.Boss, { email: mail("boss"), role: "LEARNER" })).toMatchObject({ ok: false }); // self
+    expect(await setStaffRole(ids.Boss, { email: mail("second"), role: "ADMIN", confirmEmail: mail("second"), reason: "test" })).toMatchObject({ ok: true });
+    expect(await setStaffRole(ids.Second, { email: mail("second"), role: "LEARNER", reason: "test" })).toMatchObject({ ok: false }); // self
+    expect(await setStaffRole(ids.Boss, { email: mail("boss"), role: "LEARNER", reason: "test" })).toMatchObject({ ok: false }); // self
   });
 
   it("the last Academy Admin cannot be removed, but one of two can be", async () => {
-    expect(await setStaffRole(ids.Boss, { email: mail("second"), role: "LEARNER" })).toMatchObject({ ok: true }); // two admins: fine
+    expect(await setStaffRole(ids.Boss, { email: mail("second"), role: "LEARNER", reason: "test" })).toMatchObject({ ok: true }); // two admins: fine
     expect((await db.user.count({ where: { role: "ADMIN" } }))).toBe(1);
     // Boss is now the only one. A second admin tries to demote Boss while Boss is the last other admin: promote, then check the guard.
-    await setStaffRole(ids.Boss, { email: mail("second"), role: "ADMIN", confirmEmail: mail("second") });
+    await setStaffRole(ids.Boss, { email: mail("second"), role: "ADMIN", confirmEmail: mail("second"), reason: "test" });
     await db.user.update({ where: { id: ids.Boss }, data: { role: "LEARNER" } }); // simulate Second as the only admin
     expect(await setStaffRole(ids.Second, { email: mail("second"), role: "LEARNER" })).toMatchObject({ ok: false });
     expect((await db.user.findUniqueOrThrow({ where: { id: ids.Second } })).role).toBe("ADMIN");
@@ -128,8 +128,8 @@ describe("assigning staff roles in the Admin Centre", () => {
   });
 
   it("the staff page and its actions are for Academy Admins only; the curriculum page is for Admins and Curriculum Managers", () => {
-    expect(read("src/app/(admin)/admin/staff/page.tsx")).toContain('requireRole("ADMIN")');
-    expect(read("src/app/(admin)/admin/staff/actions.ts").match(/requireRole\("ADMIN"\)/g)).toHaveLength(2);
+    expect(read("src/app/(admin)/admin/staff/page.tsx")).toContain('requirePermission("staff.manage")');
+    expect(read("src/app/(admin)/admin/staff/actions.ts").match(/requirePermission\("staff\.manage"\)/g)).toHaveLength(2);
     expect(read("src/app/(app)/curriculum/page.tsx")).toContain('requireRole("ADMIN", "AUTHOR")');
   });
 });

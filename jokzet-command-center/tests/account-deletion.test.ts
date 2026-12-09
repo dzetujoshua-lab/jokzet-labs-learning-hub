@@ -160,6 +160,6 @@ describe("the database lets a user be deleted", () => {
       )`;
     const unlinked = cols.map((c) => `${c.table}.${c.col}`).sort();
     // Handled in deleteAccount(): the evidence view log and the role audit. A new entry here needs a deliberate decision.
-    expect(unlinked).toEqual(["EvidenceAccessLog.learnerId", "EvidenceAccessLog.reviewerId", "RoleAudit.targetUserId"]);
+    expect(unlinked).toEqual(["EvidenceAccessLog.learnerId", "EvidenceAccessLog.reviewerId", "LearningResource.createdById", "ResourceReview.reviewerId", "RoleAudit.targetUserId"]);
   });
 });

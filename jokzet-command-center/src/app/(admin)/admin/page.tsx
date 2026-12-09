@@ -5,7 +5,9 @@ import { ActivityArea, BarsByProgramme, Donut } from "@/components/admin/admin-c
 import { AdminHeroArt } from "@/components/admin/hero-art";
 import { getOverviewForRequest, type ActivityEvent, type Kpi } from "@/lib/admin/overview";
 import { ROLE_LABEL } from "@/lib/admin/staff";
-import { requireRole } from "@/lib/auth/dal";
+import { redirect } from "next/navigation";
+import { requireUser } from "@/lib/auth/dal";
+import { can } from "@/lib/auth/permissions";
 import { db } from "@/lib/db";
 
 export const metadata: Metadata = { title: "Administration Centre" };
@@ -42,7 +44,8 @@ function KpiCard({ kpi }: { kpi: Kpi }) {
 }
 
 export default async function AdminDashboardPage() {
-  const user = await requireRole("ADMIN");
+  const user = await requireUser();
+  if (!can(user.role, "dashboard.view")) redirect(can(user.role, "curriculum.view") ? "/admin/curriculum" : "/");
   const [res, profile] = await Promise.all([getOverviewForRequest(user.id), db.profile.findUnique({ where: { userId: user.id }, select: { displayName: true } })]);
   if (!res.ok) return null;
   const o = res.overview;
@@ -135,13 +138,13 @@ export default async function AdminDashboardPage() {
               <h2 id="quick-h" className="font-display text-sm text-foreground">Quick actions</h2>
               <ul className="mt-3 grid grid-cols-2 gap-2.5">
                 {[
-                  { href: "/admin/staff", label: "Manage staff", icon: Users, tone: "kpi-blue" },
-                  { href: "/admin/staff?role=AUTHOR#assign-h", label: "Assign Curriculum Manager", icon: GraduationCap, tone: "kpi-violet" },
-                  { href: "/review", label: "Review assessments", icon: ClipboardCheck, tone: "kpi-amber" },
-                  { href: "/admin/curriculum", label: "Curriculum and resources", icon: BookOpenCheck, tone: "kpi-teal" },
-                  { href: "/admin/ai", label: "AI Assessment Centre", icon: Activity, tone: "kpi-cyan" },
-                  { href: "/admin/learners", label: "Learners", icon: Users, tone: "kpi-blue" },
-                ].map((q) => (
+                  { href: "/admin/staff", label: "Manage staff", icon: Users, tone: "kpi-blue", permission: "staff.manage" as const },
+                  { href: "/admin/staff?role=AUTHOR#assign-h", label: "Assign Curriculum Manager", icon: GraduationCap, tone: "kpi-violet", permission: "staff.manage" as const },
+                  { href: "/review", label: "Review assessments", icon: ClipboardCheck, tone: "kpi-amber", permission: "reviews.queue" as const },
+                  { href: "/admin/curriculum", label: "Curriculum and resources", icon: BookOpenCheck, tone: "kpi-teal", permission: "curriculum.view" as const },
+                  { href: "/admin/ai", label: "AI Assessment Centre", icon: Activity, tone: "kpi-cyan", permission: "ai.view" as const },
+                  { href: "/admin/learners", label: "Learners", icon: Users, tone: "kpi-blue", permission: "learners.view" as const },
+                ].filter((q) => can(user.role, q.permission)).map((q) => (
                   <li key={q.href}>
                     <Link href={q.href} className={`kpi ${q.tone} glass-hover flex h-full flex-col items-center gap-2 p-3 text-center`}>
                       <span className="kpi-icon grid h-10 w-10 place-items-center rounded-full" aria-hidden="true"><q.icon className="h-4 w-4" strokeWidth={1.8} /></span>

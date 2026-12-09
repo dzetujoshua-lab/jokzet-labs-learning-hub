@@ -48,9 +48,10 @@ describe("who may open the Administration Centre data", () => {
   });
 
   it("every admin page and the admin layout check the role on the server", () => {
-    expect(read("src/app/(admin)/admin/layout.tsx")).toContain('requireRole("ADMIN")');
-    for (const page of ["page.tsx", "staff/page.tsx", "curriculum/page.tsx"]) expect(read(`src/app/(admin)/admin/${page}`), page).toContain('requireRole("ADMIN")');
-    expect(read("src/app/(admin)/admin/staff/actions.ts").match(/requireRole\("ADMIN"\)/g)).toHaveLength(2);
+    expect(read("src/app/(admin)/admin/layout.tsx")).toContain('requirePermission("admin.access")');
+    expect(read("src/app/(admin)/admin/page.tsx")).toContain('can(user.role, "dashboard.view")'); // the dashboard checks its own permission
+    for (const page of ["staff/page.tsx", "curriculum/page.tsx"]) expect(read(`src/app/(admin)/admin/${page}`), page).toMatch(/requirePermission\("(staff\.manage|curriculum\.view)"\)/);
+    expect(read("src/app/(admin)/admin/staff/actions.ts").match(/requirePermission\("staff\.manage"\)/g)).toHaveLength(2);
     expect(read("src/app/(app)/curriculum/page.tsx")).toContain('requireRole("ADMIN", "AUTHOR")');
   });
 });
@@ -142,7 +143,7 @@ describe("how an administrator gets to the Administration Centre", () => {
     expect(hrefs(true)).toContain("/admin");
     expect(navGroups(false, true).find((g) => g.title === "Administration")?.items[0]).toMatchObject({ to: "/admin", label: "Administration Centre" });
     const gate = read("src/components/layout/nav-gate.tsx");
-    expect(gate).toContain('user.role === "ADMIN"');
+    expect(gate).toContain('can(user.role, "admin.access")');
     expect(gate).toMatch(/showAdmin=\{admin\}/);
   });
 });

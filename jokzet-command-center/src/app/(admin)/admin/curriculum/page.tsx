@@ -1,7 +1,11 @@
 import type { Metadata } from "next";
+import Link from "next/link";
 import { VerifyLinksButton } from "@/components/admin/admin-actions";
+import { ProposeForm, WorkflowBoard } from "@/components/admin/resource-workflow";
+import { can } from "@/lib/auth/permissions";
+import { listWorkflow } from "@/lib/resources/workflow";
 import { getQuality, STALE_DAYS } from "@/lib/admin/quality";
-import { requireRole } from "@/lib/auth/dal";
+import { requirePermission } from "@/lib/auth/dal";
 
 export const metadata: Metadata = { title: "Administration Centre · Curriculum quality" };
 
@@ -19,12 +23,15 @@ function Count({ label, value, tone }: { label: string; value: number; tone: str
 }
 
 export default async function CurriculumQualityPage({ searchParams }: PageProps<"/admin/curriculum">) {
-  const admin = await requireRole("ADMIN");
+  const admin = await requirePermission("curriculum.view");
   const sp = await searchParams;
   const pick = (v: string | string[] | undefined) => (Array.isArray(v) ? v[0] : v);
   const res = await getQuality(admin.id, { programme: pick(sp.programme) || undefined, status: pick(sp.status) || undefined, kind: pick(sp.kind) || undefined });
   if (!res.ok) return null;
   const q = res.quality;
+  const board = pick(sp.board) === "published" ? "published" : pick(sp.board) === "closed" ? "closed" : "active";
+  const workflow = await listWorkflow(admin.id, board === "published" ? ["APPROVED"] : board === "closed" ? ["REJECTED", "ARCHIVED"] : ["DRAFT", "PENDING_REVIEW", "RECOMMENDED"]);
+  const ability = { write: can(admin.role, "resources.write"), publish: can(admin.role, "resources.publish"), userId: admin.id, isAdmin: admin.role === "ADMIN" };
   return (
     <div className="space-y-5">
       <header>
@@ -39,6 +46,31 @@ export default async function CurriculumQualityPage({ searchParams }: PageProps<
         <Count label="Resources awaiting review" value={q.awaiting.length} tone="kpi-blue" />
         <Count label={`Links not checked in ${STALE_DAYS} days`} value={q.unverified.length} tone="kpi-cyan" />
       </section>
+
+      {workflow.ok ? (
+        <section className="glass overflow-hidden" aria-labelledby="wf-h">
+          <div className="flex flex-wrap items-center justify-between gap-3 border-b border-border/60 px-5 py-4">
+            <div>
+              <h2 id="wf-h" className="font-display text-sm text-foreground">Review workflow · {workflow.rows.length}</h2>
+              <p className="mt-1 text-xs text-muted-foreground">Draft, then submitted for review, then recommended by a Curriculum Manager, then approved and published by an Academy Admin. Learners see only published resources.</p>
+            </div>
+            <nav aria-label="Workflow view" className="flex gap-2 text-xs">
+              {([["active", "In progress"], ["published", "Published"], ["closed", "Rejected or withdrawn"]] as const).map(([key, label]) => (
+                <Link key={key} href={key === "active" ? "/admin/curriculum" : `/admin/curriculum?board=${key}`} aria-current={board === key ? "page" : undefined} className={`rounded-full border px-3 py-1 ${board === key ? "border-primary/60 bg-primary/10 text-foreground" : "border-border text-muted-foreground hover:text-foreground"}`}>{label}</Link>
+              ))}
+            </nav>
+          </div>
+          <WorkflowBoard rows={workflow.rows} can={ability} />
+        </section>
+      ) : null}
+
+      {ability.write && workflow.ok ? (
+        <section className="glass p-5" aria-labelledby="propose-h">
+          <h2 id="propose-h" className="font-display text-sm text-foreground">Propose a resource</h2>
+          <p className="mb-4 mt-1 text-xs text-muted-foreground">Open the link and check it before you propose it. It is saved as a draft that learners cannot see until it has been submitted, reviewed by a Curriculum Manager (not the person who proposed it) and approved by an Academy Admin.</p>
+          <ProposeForm lessons={workflow.lessons} />
+        </section>
+      ) : null}
 
       <form method="get" className="glass flex flex-wrap items-end gap-3 p-4">
         <div>

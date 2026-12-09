@@ -155,7 +155,7 @@ describe("learner directory", () => {
     expect(await listLearners(ids.Boss, { filter: "DROP TABLE", page: -3 })).toMatchObject({ ok: true });
     const far = await listLearners(ids.Boss, { page: 9999 });
     expect(far.ok && far.data.page).toBe(far.ok && far.data.pages);
-    expect(Object.keys((everyone.ok && everyone.data.rows[0]) || {}).sort()).toEqual(["active", "courses", "displayName", "email", "joined", "lastActivity", "mode", "onboarding", "passed", "submitted"]);
+    expect(Object.keys((everyone.ok && everyone.data.rows[0]) || {}).sort()).toEqual(["active", "courses", "displayName", "email", "joined", "lastActivity", "mode", "onboarding", "passed", "submitted", "suspended"]);
   });
 });
 
@@ -212,8 +212,8 @@ describe("curriculum quality checks", () => {
 
 describe("the new pages", () => {
   it("every page and action repeats the administrator check, and the navigation lists them", () => {
-    for (const p of ["ai/page.tsx", "learners/page.tsx", "curriculum/page.tsx"]) expect(read(`src/app/(admin)/admin/${p}`), p).toContain('requireRole("ADMIN")');
-    for (const p of ["ai/actions.ts", "curriculum/actions.ts"]) expect(read(`src/app/(admin)/admin/${p}`), p).toContain('requireRole("ADMIN")');
+    for (const [p, perm] of [["ai/page.tsx", "ai.view"], ["learners/page.tsx", "learners.view"], ["curriculum/page.tsx", "curriculum.view"], ["audit/page.tsx", "audit.view"]]) expect(read(`src/app/(admin)/admin/${p}`), p).toContain(`requirePermission("${perm}")`);
+    for (const [p, perm] of [["ai/actions.ts", "ai.operate"], ["curriculum/actions.ts", "links.verify"], ["learners/actions.ts", "learners.suspend"]]) expect(read(`src/app/(admin)/admin/${p}`), p).toContain(`requirePermission("${perm}")`);
     const nav = read("src/components/admin/admin-nav.tsx");
     for (const to of ["/admin/learners", "/admin/ai", "/admin/curriculum", "/admin/staff"]) expect(nav).toContain(`to: "${to}"`);
     expect(read("src/components/admin/admin-actions.tsx")).not.toMatch(/process\.env|API_KEY/); // the browser code never touches a key

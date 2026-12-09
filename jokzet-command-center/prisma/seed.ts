@@ -142,7 +142,7 @@ async function main() {
       prisma.skill.count(),
       prisma.mission.count({ where: { createdById: null } }),
     ]);
-    console.log(`Seed complete: ${departments} departments, ${levels} levels, ${skills} skills, ${missions} curriculum missions (${missionCount} upserted, ${rubricBumps} rubric version bump(s), ${archived.count} archived; resource catalogue: ${catalogue.resources} resources, ${catalogue.links} links, ${catalogue.archived} archived).`);
+    console.log(`Seed complete: ${departments} departments, ${levels} levels, ${skills} skills, ${missions} curriculum missions (${missionCount} upserted, ${rubricBumps} rubric version bump(s), ${archived.count} archived; resource catalogue: ${catalogue.resources} resources, ${catalogue.links} links, ${catalogue.archived} archived, ${catalogue.skipped} managed in the Administration Centre).`);
   } finally {
     await prisma.$disconnect();
   }
