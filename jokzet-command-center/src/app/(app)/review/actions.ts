@@ -3,7 +3,9 @@
 import { revalidatePath } from "next/cache";
 import { z } from "zod";
 import { rerunAssessmentJob } from "@/lib/ai/jobs";
-import { requireOnboardedUser as requireUser, requireRole } from "@/lib/auth/dal";
+import { actorWith } from "@/lib/auth/access";
+import { writeAudit } from "@/lib/audit";
+import { requireOnboardedUser as requireUser, requirePermission, requireRole } from "@/lib/auth/dal";
 import { cancelReviewRequest, claimRequest, completeReview, releaseRequest, requestReview, type Actor, type CompleteInput, type CompleteResult } from "@/lib/reviews/service";
 
 const idSchema = z.string().min(1).max(64);
@@ -43,8 +45,11 @@ export async function claimReviewAction(requestId: string): Promise<Done> {
 
 /** Administrators only: send a job that stopped on a provider problem back to the AI. */
 export async function rerunAiAssessmentAction(jobId: string): Promise<Done> {
-  await requireRole("ADMIN");
-  const r = await rerunAssessmentJob(idSchema.parse(jobId));
+  const user = await requirePermission("ai.operate");
+  const actor = await actorWith(user.id, "ai.operate");
+  const id = idSchema.parse(jobId);
+  const r = await rerunAssessmentJob(id);
+  if (r.ok && actor) await writeAudit({ actor, action: "AI_JOB_RERUN", targetType: "ASSESSMENT_JOB", targetId: id });
   refresh();
   return r.ok ? { ok: true } : { ok: false, error: r.error };
 }

@@ -1,7 +1,9 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { listLearners, PAGE_SIZE } from "@/lib/admin/learners";
-import { requireRole } from "@/lib/auth/dal";
+import { SuspendControl } from "@/components/admin/suspend-control";
+import { requirePermission } from "@/lib/auth/dal";
+import { can } from "@/lib/auth/permissions";
 
 export const metadata: Metadata = { title: "Administration Centre · Learners" };
 
@@ -10,7 +12,7 @@ const day = (d: Date) => d.toLocaleDateString("en-GB", { day: "numeric", month: 
 const FIELD = "h-9 rounded-md border border-input bg-transparent px-3 text-sm";
 
 export default async function LearnersPage({ searchParams }: PageProps<"/admin/learners">) {
-  const admin = await requireRole("ADMIN");
+  const admin = await requirePermission("learners.view");
   const sp = await searchParams;
   const pick = (v: string | string[] | undefined) => (Array.isArray(v) ? v[0] : v);
   const res = await listLearners(admin.id, { q: pick(sp.q), filter: pick(sp.filter), course: pick(sp.course), page: pick(sp.page) });
@@ -41,7 +43,7 @@ export default async function LearnersPage({ searchParams }: PageProps<"/admin/l
         <div>
           <label htmlFor="l-filter" className="mb-1 block text-[11px] text-muted-foreground">Show</label>
           <select id="l-filter" name="filter" defaultValue={d.query.filter} className={FIELD}>
-            <option value="all">Everyone</option><option value="active">Active</option><option value="inactive">Inactive</option><option value="onboarding">Not finished onboarding</option>
+            <option value="all">Everyone</option><option value="active">Active</option><option value="inactive">Inactive</option><option value="onboarding">Not finished onboarding</option><option value="suspended">Suspended</option>
           </select>
         </div>
         <div>
@@ -57,8 +59,8 @@ export default async function LearnersPage({ searchParams }: PageProps<"/admin/l
         <div className="border-b border-border/60 px-5 py-4"><h2 id="list-h" className="font-display text-sm text-foreground">{d.total} learner{d.total === 1 ? "" : "s"}</h2></div>
         {d.rows.length ? (
           <div className="overflow-x-auto">
-            <table className="w-full min-w-[760px] text-left text-xs">
-              <thead><tr className="text-muted-foreground"><th className="px-5 py-2 font-normal">Learner</th><th className="px-3 py-2 font-normal">Joined</th><th className="px-3 py-2 font-normal">Onboarding</th><th className="px-3 py-2 font-normal">Courses</th><th className="px-3 py-2 font-normal">Last activity</th><th className="px-3 py-2 font-normal">Passed</th><th className="px-5 py-2 font-normal">Submitted</th></tr></thead>
+            <table className="w-full min-w-[840px] text-left text-xs">
+              <thead><tr className="text-muted-foreground"><th className="px-5 py-2 font-normal">Learner</th><th className="px-3 py-2 font-normal">Joined</th><th className="px-3 py-2 font-normal">Onboarding</th><th className="px-3 py-2 font-normal">Courses</th><th className="px-3 py-2 font-normal">Last activity</th><th className="px-3 py-2 font-normal">Passed</th><th className="px-3 py-2 font-normal">Submitted</th><th className="px-5 py-2 font-normal">Account</th></tr></thead>
               <tbody>
                 {d.rows.map((r) => (
                   <tr key={r.email} className="border-t border-border/60 align-top">
@@ -68,7 +70,8 @@ export default async function LearnersPage({ searchParams }: PageProps<"/admin/l
                     <td className="px-3 py-2.5 text-foreground">{r.courses.length ? r.courses.join(", ") : <span className="text-muted-foreground">none</span>}</td>
                     <td className="px-3 py-2.5">{r.lastActivity ? <span className={r.active ? "text-[hsl(var(--admin-teal))]" : "text-muted-foreground"}>{day(r.lastActivity)}</span> : <span className="text-muted-foreground">none yet</span>}</td>
                     <td className="px-3 py-2.5 tabular-nums text-foreground">{r.passed}</td>
-                    <td className="px-5 py-2.5 tabular-nums text-foreground">{r.submitted}</td>
+                    <td className="px-3 py-2.5 tabular-nums text-foreground">{r.submitted}</td>
+                    <td className="px-5 py-2.5">{can(admin.role, "learners.suspend") ? <SuspendControl email={r.email} suspended={r.suspended} /> : r.suspended ? <span className="text-destructive">Suspended</span> : <span className="text-muted-foreground">Active</span>}</td>
                   </tr>
                 ))}
               </tbody>

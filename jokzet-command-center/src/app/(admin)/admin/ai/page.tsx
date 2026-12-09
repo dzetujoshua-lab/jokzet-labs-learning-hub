@@ -2,7 +2,7 @@ import type { Metadata } from "next";
 import { ProviderCheckButton } from "@/components/admin/admin-actions";
 import { RerunButton } from "@/components/reviews/rerun-button";
 import { getAiCentre } from "@/lib/admin/ai-centre";
-import { requireRole } from "@/lib/auth/dal";
+import { requirePermission } from "@/lib/auth/dal";
 
 export const metadata: Metadata = { title: "Administration Centre · AI Assessment Centre" };
 
@@ -23,7 +23,7 @@ function Tile({ label, value, note, tone }: { label: string; value: number | str
 }
 
 export default async function AiCentrePage() {
-  const user = await requireRole("ADMIN");
+  const user = await requirePermission("ai.view");
   const res = await getAiCentre(user.id);
   if (!res.ok) return null;
   const c = res.centre;

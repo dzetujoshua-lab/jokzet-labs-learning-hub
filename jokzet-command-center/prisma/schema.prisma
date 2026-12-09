@@ -14,9 +14,11 @@ datasource db {
 
 enum UserRole {
   LEARNER
-  ADMIN
-  AUTHOR
-  REVIEWER
+  ADMIN // shown as "Academy Admin": full administration, and the final approval before anything is published
+  AUTHOR // shown as "Curriculum Manager": creates and reviews learning resources
+  REVIEWER // shown as "Assessment Reviewer": evaluates learner submissions in assigned departments
+  SUPPORT_ADMIN // learner support: the learner directory and account suspension, nothing else
+  SYSTEM_OPERATOR // operations: the AI Assessment Centre, monitoring and the audit log, no learner details
 }
 
 /// Who produced an assessment. HUMAN and AUTOMATED are used from the human-review phase; every existing row is SELF.
@@ -82,12 +84,15 @@ enum ResourceKind {
 }
 
 /// Review state of a resource. Only APPROVED resources are ever shown to learners.
+/// DRAFT, then PENDING_REVIEW (submitted for review), then RECOMMENDED (a Curriculum Manager approved it, waiting for an Academy Admin),
+/// then APPROVED (the Academy Admin's final approval: published, and the only state learners ever see), or REJECTED. ARCHIVED withdraws it.
 enum ApprovalStatus {
   DRAFT
   PENDING_REVIEW
   APPROVED
   REJECTED
   ARCHIVED
+  RECOMMENDED
 }
 
 /// A reviewer's verdict on a learner's self-assessment.
@@ -1209,22 +1214,27 @@ model ActivityRecommendation {
 /// One approved piece of instructional material. Content-as-code: rows come from prisma/curriculum/resources.ts and are
 /// reviewed by pull request. The seed never invents a URL and never deletes a resource (retired ones are ARCHIVED).
 model LearningResource {
-  id              String         @id @default(cuid())
-  canonicalUrl    String         @unique
-  provider        String // e.g. youtube, mdn, github-docs
-  kind            ResourceKind
-  title           String
-  durationMinutes Int?
-  language        String         @default("en")
-  level           String? // free-text target level, e.g. "beginner"
-  embeddable      Boolean        @default(false) // may be shown in our player; otherwise only an external link
-  status          ApprovalStatus @default(DRAFT)
-  approvedBy      String?
-  approvedAt      DateTime?
-  lastVerifiedAt  DateTime?
-  licenceNote     String?
-  createdAt       DateTime       @default(now())
-  updatedAt       DateTime       @updatedAt
+  id                String         @id @default(cuid())
+  canonicalUrl      String         @unique
+  provider          String // e.g. youtube, mdn, github-docs
+  kind              ResourceKind
+  title             String
+  durationMinutes   Int?
+  language          String         @default("en")
+  level             String? // free-text target level, e.g. "beginner"
+  embeddable        Boolean        @default(false) // may be shown in our player; otherwise only an external link
+  status            ApprovalStatus @default(DRAFT)
+  approvedBy        String?
+  approvedAt        DateTime?
+  lastVerifiedAt    DateTime?
+  licenceNote       String?
+  /// Who proposed it in the Administration Centre (null for resources loaded from the reviewed catalogue file).
+  createdById       String?
+  submittedAt       DateTime?
+  /// True for resources defined in prisma/curriculum/resources.ts: only those are archived by the seed when they leave the file.
+  fromCatalogueFile Boolean        @default(false)
+  createdAt         DateTime       @default(now())
+  updatedAt         DateTime       @updatedAt
 
   missions    MissionResource[]
   reviews     ResourceReview[]
@@ -1255,6 +1265,8 @@ model ResourceReview {
   decision     String // APPROVED | CHANGES_REQUESTED | REJECTED
   note         String?
   at           DateTime
+  /// The reviewing account (null for reviews recorded from the catalogue file).
+  reviewerId   String?
 
   resource LearningResource @relation(fields: [resourceId], references: [id], onDelete: Cascade)
 
@@ -1719,4 +1731,25 @@ model PrivacyEvent {
 
   @@index([kind, occurredAt])
   @@index([subjectRef])
+}
+
+/// An append-only record of sensitive administrative actions. Actor and target are plain text (not foreign keys) so a record
+/// outlives an account. Never holds passwords, keys, session tokens or learner evidence. A database trigger refuses updates and deletes.
+model AuditLog {
+  id          String   @id @default(cuid())
+  at          DateTime @default(now())
+  actorId     String? // null for the command-line script
+  actorLabel  String // e.g. "Academy Admin <email>" or "cli:<os user>"
+  action      String // e.g. ROLE_CHANGED, RESOURCE_PUBLISHED
+  targetType  String // e.g. USER, RESOURCE, ASSESSMENT_JOB
+  targetId    String?
+  targetLabel String?
+  reason      String?
+  before      Json?
+  after       Json?
+
+  @@index([at])
+  @@index([action, at])
+  @@index([targetType, targetId])
+  @@index([actorId, at])
 }

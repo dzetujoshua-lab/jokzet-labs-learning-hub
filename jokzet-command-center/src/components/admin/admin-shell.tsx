@@ -3,7 +3,7 @@ import { Search, ShieldCheck } from "lucide-react";
 import { logout } from "@/app/(auth)/actions";
 import { BrandLogo } from "@/components/brand-logo";
 import type { SessionUser } from "@/lib/auth/sessions";
-import { ROLE_LABEL } from "@/lib/admin/staff";
+import { ROLE_LABEL } from "@/lib/auth/permissions";
 import { AdminNav } from "./admin-nav";
 import { MobileDrawer } from "./mobile-drawer";
 import "./admin-theme.css";
@@ -24,7 +24,7 @@ export function AdminShell({ user, displayName, alertCount, children }: { user: 
               <p className="mt-0.5 font-mono text-[10px] uppercase tracking-[0.2em] text-[hsl(var(--admin-cyan))]">Administration Centre</p>
             </div>
           </div>
-          <div className="flex-1 overflow-y-auto"><AdminNav /></div>
+          <div className="flex-1 overflow-y-auto"><AdminNav role={user.role} /></div>
           <div className="glass p-3">
             <div className="flex items-center gap-3">
               <span aria-hidden="true" className="grid h-10 w-10 shrink-0 place-items-center rounded-full border border-border bg-secondary font-display text-sm">{displayName.charAt(0).toUpperCase()}</span>
@@ -41,7 +41,7 @@ export function AdminShell({ user, displayName, alertCount, children }: { user: 
           {/* No blur below the desktop breakpoint: backdrop-filter would make this header the containing block of the fixed navigation drawer. */}
           <header className="sticky top-0 z-30 border-b border-border/60 bg-[hsl(var(--background)/0.97)] lg:bg-[hsl(var(--background)/0.8)] lg:backdrop-blur">
             <div className="mx-auto flex w-full max-w-[1320px] items-center gap-3 px-4 py-3 sm:px-6 lg:px-8">
-              <MobileDrawer />
+              <MobileDrawer role={user.role} />
               <form action="/admin/staff" method="get" role="search" className="min-w-0 flex-1 sm:max-w-md">
                 <label htmlFor="admin-search" className="sr-only">Search staff by name or email</label>
                 <div className="flex h-10 items-center gap-2 rounded-full border border-border bg-card/70 px-4 focus-within:border-[hsl(var(--admin-cyan)/0.7)]">

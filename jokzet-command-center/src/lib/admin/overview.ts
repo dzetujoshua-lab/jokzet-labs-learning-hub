@@ -1,5 +1,7 @@
 import { cache } from "react";
 import { aiConfig } from "@/lib/ai/config";
+import { actorWith } from "@/lib/auth/access";
+import { can } from "@/lib/auth/permissions";
 import { db } from "@/lib/db";
 import { listContentGaps } from "@/lib/resources/gaps";
 
@@ -36,8 +38,8 @@ const startOfWeek = (d: Date) => {
 };
 
 export async function getAdminOverview(actorId: string, now: Date = new Date()): Promise<Result<{ overview: AdminOverview }>> {
-  const actor = await db.user.findUnique({ where: { id: actorId }, select: { role: true } });
-  if (actor?.role !== "ADMIN") return { ok: false, error: "Only an Academy Admin can open the Administration Centre." };
+  const actor = await actorWith(actorId, "dashboard.view");
+  if (!actor) return { ok: false, error: "You do not have access to the dashboard." };
 
   const week = new Date(now.getTime() - 7 * DAY);
   const activeSince = new Date(now.getTime() - ACTIVE_DAYS * DAY);
@@ -90,7 +92,7 @@ export async function getAdminOverview(actorId: string, now: Date = new Date()):
     ...subs.map((s) => ({ id: `s-${s.id}`, kind: "SUBMISSION" as const, text: `Assessment submitted: ${s.learnerMission.mission.title}`, at: s.submittedAt! })),
     ...closed.map((c) => ({ id: `r-${c.id}`, kind: "REVIEW" as const, text: "A reviewer completed an assessment review", at: c.closedAt! })),
     ...approvals.map((a) => ({ id: `a-${a.id}`, kind: "RESOURCE" as const, text: `Resource approved: ${a.title}`, at: a.approvedAt! })),
-    ...roles.map((r) => ({
+    ...(can(actor.role, "staff.manage") ? roles : []).map((r) => ({
       id: `k-${r.id}`, kind: "ROLE" as const, at: r.at,
       text: r.action === "GRANTED" ? `${ROLE_NAME[r.role ?? ""] ?? r.role} role granted to ${r.targetEmail}` : r.action === "REVOKED" ? `${ROLE_NAME[r.role ?? ""] ?? r.role} role removed from ${r.targetEmail}` : r.action === "SCOPE_ADDED" ? `${r.departmentCode} added to ${r.targetEmail}` : `${r.departmentCode} removed from ${r.targetEmail}`,
     })),

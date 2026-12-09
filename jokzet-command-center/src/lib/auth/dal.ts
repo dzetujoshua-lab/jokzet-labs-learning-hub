@@ -3,6 +3,7 @@ import { cookies } from "next/headers";
 import { redirect } from "next/navigation";
 import { db } from "@/lib/db";
 import { SESSION_COOKIE, sessionCookieOptions } from "./cookie";
+import { can, type Permission } from "./permissions";
 import { createSessionRecord, deleteSessionByToken, resolveSession, type Role, type SessionUser } from "./sessions";
 
 /** Reads the session cookie and resolves it against the database on every call (no caching, so revocation is immediate). */
@@ -52,6 +53,16 @@ export const canReview = (role: Role): boolean => role === "ADMIN" || role === "
 export async function requireRole(...roles: Role[]): Promise<SessionUser> {
   const user = await requireUser();
   if (!roles.includes(user.role)) redirect("/");
+  return user;
+}
+
+/**
+ * Like requireRole, but by permission (see permissions.ts): the page opens only if the signed-in account's role holds it. Anyone
+ * else is sent to the learner home without being told the page exists. The role is read from the database on every request.
+ */
+export async function requirePermission(permission: Permission): Promise<SessionUser> {
+  const user = await requireUser();
+  if (!can(user.role, permission)) redirect("/");
   return user;
 }
 

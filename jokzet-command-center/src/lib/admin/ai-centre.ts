@@ -1,6 +1,8 @@
 import { aiConfig } from "@/lib/ai/config";
 import { listAiJobProblems, type AiJobProblem } from "@/lib/ai/jobs";
 import { getProvider, ProviderError } from "@/lib/ai/provider";
+import { actorWith } from "@/lib/auth/access";
+import { writeAudit } from "@/lib/audit";
 import { db } from "@/lib/db";
 import { bucketKey, rateLimitHit } from "@/lib/ratelimit";
 export { CHECK_MEANING } from "./meanings";
@@ -37,13 +39,8 @@ export type AiCentre = {
 const DAY = 24 * 60 * 60 * 1000;
 const USAGE_DAYS = 30;
 
-async function admin(actorId: string) {
-  const a = await db.user.findUnique({ where: { id: actorId }, select: { id: true, role: true } });
-  return a?.role === "ADMIN" ? a : null;
-}
-
 export async function getAiCentre(actorId: string, now: Date = new Date()): Promise<Result<{ centre: AiCentre }>> {
-  if (!(await admin(actorId))) return { ok: false, error: "Only an Academy Admin can open the AI Assessment Centre." };
+  if (!(await actorWith(actorId, "ai.view"))) return { ok: false, error: "You do not have access to the AI Assessment Centre." };
   const cfg = aiConfig();
   const since = new Date(now.getTime() - USAGE_DAYS * DAY);
   const [byStatus, stoppedNoResult, usage, recent, problems] = await Promise.all([
@@ -92,17 +89,21 @@ export type ProviderCheck =
  * At most one check a minute per administrator, so it cannot be used to spend the allowance.
  */
 export async function checkProvider(actorId: string, now: Date = new Date()): Promise<Result<{ check: ProviderCheck }>> {
-  if (!(await admin(actorId))) return { ok: false, error: "Only an Academy Admin can check the provider." };
+  const actor = await actorWith(actorId, "ai.operate");
+  if (!actor) return { ok: false, error: "You do not have permission to check the provider." };
   const cfg = aiConfig();
   if (!cfg.enabled) return { ok: true, check: { state: "NOT_CONFIGURED", at: now } };
   const hit = await rateLimitHit(bucketKey("ai:check", actorId), { limit: 1, windowSeconds: 60 }, now);
   if (!hit.ok) return { ok: true, check: { state: "LIMITED", at: now } };
   const provider = getProvider();
+  let check: ProviderCheck;
   try {
     const out = await provider.assess({ model: cfg.assessmentModel, messages: [{ role: "user", content: "Reply with the JSON object {\"ok\": true} and nothing else." }], maxOutputTokens: 300, timeoutMs: Math.min(cfg.timeoutMs, 30_000) });
-    return { ok: true, check: out.content.trim() ? { state: "OPERATIONAL", model: out.model || cfg.assessmentModel, provider: provider.name, at: now } : { state: "REFUSED", code: "EMPTY", provider: provider.name, at: now } };
+    check = out.content.trim() ? { state: "OPERATIONAL", model: out.model || cfg.assessmentModel, provider: provider.name, at: now } : { state: "REFUSED", code: "EMPTY", provider: provider.name, at: now };
   } catch (error) {
     const code = error instanceof ProviderError ? error.code : "NETWORK";
-    return { ok: true, check: { state: "REFUSED", code, provider: provider.name, at: now } };
+    check = { state: "REFUSED", code, provider: provider.name, at: now };
   }
+  await writeAudit({ actor, action: "AI_PROVIDER_CHECKED", targetType: "PROVIDER_CHECK", targetLabel: provider.name, after: { state: check.state, ...(check.state === "REFUSED" ? { code: check.code } : {}) } });
+  return { ok: true, check };
 }

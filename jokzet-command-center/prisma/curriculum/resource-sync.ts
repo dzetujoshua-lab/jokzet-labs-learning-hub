@@ -2,7 +2,7 @@ import type { PrismaClient } from "../../src/generated/prisma/client";
 import { parseResourceUrl } from "../../src/lib/resources/embed";
 import type { MissionResourceSpec, ResourceSpec } from "./resources";
 
-export type ResourceSyncResult = { resources: number; links: number; reviews: number; archived: number };
+export type ResourceSyncResult = { resources: number; links: number; reviews: number; archived: number; skipped: number };
 
 /**
  * Brings the database catalogue in line with the reviewed file. Safe and repeatable:
@@ -10,15 +10,24 @@ export type ResourceSyncResult = { resources: number; links: number; reviews: nu
  *  - reviews are append-only (unique per resource, reviewer and date);
  *  - mission links are synced only for the missions the file mentions, switching a PRIMARY without ever having two.
  * Legacy `Resource` placeholders are not touched.
+ * A resource created or withdrawn in the Administration Centre (fromCatalogueFile = false) belongs to the app: the file never
+ * changes, archives or unlinks it, so the two ways of managing resources cannot undo each other.
  */
 export async function syncResourceCatalogue(prisma: PrismaClient, resources: ResourceSpec[], links: MissionResourceSpec[]): Promise<ResourceSyncResult> {
-  const result: ResourceSyncResult = { resources: 0, links: 0, reviews: 0, archived: 0 };
+  const result: ResourceSyncResult = { resources: 0, links: 0, reviews: 0, archived: 0, skipped: 0 };
   const idByCanonical = new Map<string, string>();
 
   for (const r of resources) {
     const parsed = parseResourceUrl(r.url);
     if (!parsed.ok) throw new Error(`${r.url}: ${parsed.error}`);
+    const owned = await prisma.learningResource.findUnique({ where: { canonicalUrl: parsed.canonicalUrl }, select: { id: true, fromCatalogueFile: true } });
+    if (owned && !owned.fromCatalogueFile) {
+      idByCanonical.set(parsed.canonicalUrl, owned.id); // managed in the Administration Centre now: leave it exactly as it is
+      result.skipped += 1;
+      continue;
+    }
     const data = {
+      fromCatalogueFile: true,
       provider: parsed.provider,
       kind: r.kind,
       title: r.title,
@@ -50,7 +59,7 @@ export async function syncResourceCatalogue(prisma: PrismaClient, resources: Res
 
   // Resources that are no longer in the file are archived, never deleted.
   const archived = await prisma.learningResource.updateMany({
-    where: { canonicalUrl: { notIn: [...idByCanonical.keys()] }, status: { not: "ARCHIVED" } },
+    where: { canonicalUrl: { notIn: [...idByCanonical.keys()] }, status: { not: "ARCHIVED" }, fromCatalogueFile: true },
     data: { status: "ARCHIVED" },
   });
   result.archived = archived.count;
@@ -70,8 +79,8 @@ export async function syncResourceCatalogue(prisma: PrismaClient, resources: Res
     if (!mission) throw new Error(`${code}: unknown mission`);
     const wantedIds = desired.map((d) => d.resourceId);
     // 1) demote anything that is not wanted as the primary, 2) drop what is not wanted at all, 3) upsert the wanted links.
-    await prisma.missionResource.updateMany({ where: { missionId: mission.id, role: "PRIMARY", NOT: { resourceId: { in: desired.filter((d) => d.role === "PRIMARY").map((d) => d.resourceId) } } }, data: { role: "SUPPLEMENTARY" } });
-    await prisma.missionResource.deleteMany({ where: { missionId: mission.id, resourceId: { notIn: wantedIds } } });
+    await prisma.missionResource.updateMany({ where: { missionId: mission.id, role: "PRIMARY", resource: { fromCatalogueFile: true }, NOT: { resourceId: { in: desired.filter((d) => d.role === "PRIMARY").map((d) => d.resourceId) } } }, data: { role: "SUPPLEMENTARY" } });
+    await prisma.missionResource.deleteMany({ where: { missionId: mission.id, resourceId: { notIn: wantedIds }, resource: { fromCatalogueFile: true } } });
     for (const d of desired.filter((x) => x.role !== "PRIMARY")) {
       await prisma.missionResource.upsert({ where: { missionId_resourceId: { missionId: mission.id, resourceId: d.resourceId } }, update: { role: d.role, position: d.position }, create: { missionId: mission.id, resourceId: d.resourceId, role: d.role, position: d.position } });
       result.links += 1;
