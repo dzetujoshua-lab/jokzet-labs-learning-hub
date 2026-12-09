@@ -10,7 +10,7 @@ import { Textarea } from "@/components/ui/textarea";
 import { sessionsPerDay } from "@/lib/plan/availability";
 import type { OnboardingState } from "@/lib/plan/onboarding";
 import type { PlanReview } from "@/lib/plan/review";
-import { DURATION_DAYS, DURATIONS, type DurationKind } from "@/lib/plan/schema";
+import { DURATION_DAYS, DURATIONS, type DurationKind } from "@/lib/plan/durations";
 
 type Programme = { code: string; name: string; description: string; outcomes: string[]; lessons: number };
 
