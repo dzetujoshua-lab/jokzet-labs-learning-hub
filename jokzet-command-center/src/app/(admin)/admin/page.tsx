@@ -1,7 +1,7 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { Activity, AlertTriangle, BookOpenCheck, ClipboardCheck, GraduationCap, Info, Layers, LogIn, ShieldCheck, UserPlus, Users, XCircle } from "lucide-react";
-import { ActivityArea, BarsByProgramme, Donut } from "@/components/admin/admin-charts";
+import { ActivityArea, BarsByProgramme, Donut } from "@/components/admin/admin-charts-lazy";
 import { AdminHeroArt } from "@/components/admin/hero-art";
 import { getOverviewForRequest, type ActivityEvent, type Kpi } from "@/lib/admin/overview";
 import { ROLE_LABEL } from "@/lib/admin/staff";

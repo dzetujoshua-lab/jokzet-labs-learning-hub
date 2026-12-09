@@ -1,7 +1,7 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { Briefcase } from "lucide-react";
-import { BarList, MonthlyChart } from "@/components/businessos/overview-charts";
+import { BarList, MonthlyChart } from "@/components/businessos/overview-charts-lazy";
 import { Tile } from "@/components/businessos/bos-ui";
 import { PageHeader } from "@/components/page-header";
 import { requireUser } from "@/lib/auth/dal";

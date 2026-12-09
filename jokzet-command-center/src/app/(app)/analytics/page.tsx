@@ -1,6 +1,6 @@
 import type { Metadata } from "next";
 import { BarChart3 } from "lucide-react";
-import { DepartmentChart, HoursChart, ScoreChart } from "@/components/analytics/analytics-charts";
+import { DepartmentChart, HoursChart, ScoreChart } from "@/components/analytics/analytics-charts-lazy";
 import { EmptyState } from "@/components/empty-state";
 import { PageHeader } from "@/components/page-header";
 import { fmtHours } from "@/lib/analytics/format";

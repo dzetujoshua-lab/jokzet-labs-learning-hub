@@ -2,17 +2,8 @@ import { z } from "zod";
 import { detectSecrets, secretMessage } from "@/lib/evidence/secrets";
 
 export const EXPERIENCE = ["BEGINNER", "IMPROVER", "INTERMEDIATE", "ADVANCED"] as const;
-export const DURATIONS = ["TWO_WEEKS", "ONE_MONTH", "THREE_MONTHS", "SIX_MONTHS", "ONE_YEAR", "CUSTOM"] as const;
-export type DurationKind = (typeof DURATIONS)[number];
-
-/** Fixed durations in days; CUSTOM carries its own. */
-export const DURATION_DAYS: Record<Exclude<DurationKind, "CUSTOM">, number> = {
-  TWO_WEEKS: 14,
-  ONE_MONTH: 30,
-  THREE_MONTHS: 90,
-  SIX_MONTHS: 180,
-  ONE_YEAR: 365,
-};
+import { DURATIONS, DURATION_DAYS, type DurationKind } from "./durations";
+export { DURATIONS, DURATION_DAYS, type DurationKind };
 
 export const MAX_GOALS = 5;
 const NOTE_MAX = 300;
